@@ -8,6 +8,8 @@ import {ICommon} from 'ks-common-sc/src/interfaces/ICommon.sol';
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 
+import {IERC20} from 'openzeppelin-contracts/contracts/token/ERC20/IERC20.sol';
+
 /// @title NativeERC20Settler
 /// @notice Transfers the entire balance of each given native or ERC20 token, held by itself or
 /// pulled from a given address, to a recipient, or calls that address back to perform the
@@ -52,10 +54,29 @@ contract NativeERC20Settler is INativeERC20Settler, ICommon {
     } else {
       for (uint256 i = 0; i < tokens.length; i++) {
         address token = tokens[i];
-        if (from == address(0) || token.isNative()) {
-          token.safeTransfer(to, token.selfBalance());
+        bool fromSelf = from == address(0) || token.isNative();
+        uint256 amount;
+        if (fromSelf) {
+          amount = token.selfBalance();
         } else {
-          token.safeTransferFrom(from, to, token.balanceOf(from));
+          amount = token.balanceOf(from);
+          // forge-lint: disable-next-line(calls-loop)
+          uint256 allowance = IERC20(token).allowance(from, address(this));
+          if (allowance < amount) {
+            amount = allowance;
+          }
+        }
+
+        if (amount < minAmounts[i]) {
+          // forge-lint: disable-next-line(require-revert-in-loop)
+          revert InsufficientReceivedAmount(token, amount, minAmounts[i]);
+        }
+
+        if (fromSelf) {
+          token.safeTransfer(to, amount);
+        } else {
+          // forge-lint: disable-next-line(arbitrary-send-erc20)
+          token.safeTransferFrom(from, to, amount);
         }
       }
     }
@@ -63,6 +84,7 @@ contract NativeERC20Settler is INativeERC20Settler, ICommon {
     for (uint256 i = 0; i < tokens.length; i++) {
       uint256 receivedAmount = tokens[i].balanceOf(to) - amounts[i];
       if (receivedAmount < minAmounts[i]) {
+        // forge-lint: disable-next-line(require-revert-in-loop)
         revert InsufficientReceivedAmount(tokens[i], receivedAmount, minAmounts[i]);
       }
       amounts[i] = receivedAmount;
