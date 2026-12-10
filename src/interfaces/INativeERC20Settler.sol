@@ -9,14 +9,14 @@ interface INativeERC20Settler {
   error InsufficientReceivedAmount(address token, uint256 receivedAmount, uint256 minAmount);
 
   /**
-   * @notice Called by the allowance hub with an owner call. Transfers the entire balance of each
-   * token to `to`, or calls `from` back to transfer the tokens, reverting if the balance of `to` in
-   * any token increases by less than its minimum amount
+   * @notice Called by the allowance hub with an owner call. Transfers the balance minus 1 wei of
+   * each token to `to`, or calls `from` back to transfer the tokens, reverting if the balance of `to`
+   * in any token increases by less than its minimum amount
    * @dev When `callbackData` is non-empty, this contract calls
    * {INativeERC20SettlerCallback-nativeERC20SettlerCallback} on `from` with `tokens`, `minAmounts`
    * and `callbackData` in place of any transfer of its own, and `from` must be a contract.
    * Otherwise, when `from` is non-zero, each ERC20 token is transferred with `transferFrom` from
-   * `from`, in the lesser of its balance and its allowance to this contract. Any caller can
+   * `from`, in the lesser of its balance minus 1 wei and its allowance to this contract. Any caller can
    * transfer from any address that has approved this contract, so an approval must be used in the
    * transaction that grants it. Native tokens are always transferred from this contract's native
    * balance. Without a callback, a token whose transfer amount is below its minimum reverts before

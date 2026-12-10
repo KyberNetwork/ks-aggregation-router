@@ -11,7 +11,7 @@ import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 import {IERC20} from 'openzeppelin-contracts/contracts/token/ERC20/IERC20.sol';
 
 /// @title NativeERC20Settler
-/// @notice Transfers the entire balance of each given native or ERC20 token, held by itself or
+/// @notice Transfers the balance minus 1 wei of each given native or ERC20 token, held by itself or
 /// pulled from a given address, to a recipient, or calls that address back to perform the
 /// transfers, reverting if the recipient receives less than the minimum amount of any token
 contract NativeERC20Settler is INativeERC20Settler, ICommon {
@@ -55,11 +55,14 @@ contract NativeERC20Settler is INativeERC20Settler, ICommon {
       for (uint256 i = 0; i < tokens.length; i++) {
         address token = tokens[i];
         bool fromSelf = from == address(0) || token.isNative();
-        uint256 amount;
-        if (fromSelf) {
-          amount = token.selfBalance();
-        } else {
-          amount = token.balanceOf(from);
+        uint256 amount = fromSelf ? token.selfBalance() : token.balanceOf(from);
+        // The source keeps 1 wei of a non-zero balance
+        if (amount > 0) {
+          unchecked {
+            --amount;
+          }
+        }
+        if (!fromSelf) {
           // forge-lint: disable-next-line(calls-loop)
           uint256 allowance = IERC20(token).allowance(from, address(this));
           if (allowance < amount) {
